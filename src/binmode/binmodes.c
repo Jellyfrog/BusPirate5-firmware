@@ -205,9 +205,8 @@ inline void binmode_setup(void) {
     }
     // optional reset to HiZ
     if(binmodes[system_config.binmode_select].reset_to_hiz) {
-        modes[system_config.mode].protocol_cleanup();
-        system_config.mode = HIZ;
-        modes[HIZ].protocol_setup_exc(); // disables power supply, pull-ups etc.
+        // same transition as a mode change from the terminal
+        mode_transition(HIZ, false);
     }
 
     //voltage and current 
@@ -236,10 +235,14 @@ inline void binmode_service(void) {
         char c;
         if(rx_fifo_try_get(&c)){
             binmode_cleanup();
+            mode_transition(HIZ, false);
+            // back to the saved default binmode, not always binmode 0
             system_config.binmode_select = 0;
+            binmode_load_save_config(false);
+            if (system_config.binmode_select >= count_of(binmodes)) {
+                system_config.binmode_select = 0;
+            }
             binmode_setup();
-            system_config.mode = HIZ;
-            modes[HIZ].protocol_setup_exc();
             return;
         }
     }
