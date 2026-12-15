@@ -47,8 +47,8 @@ int _irio_pio_tx_init(uint pin_tx, float desired_period_us, float mod_freq){
     int tx_offset = pio_add_program(PIO_MODE_PIO, &ir_out_program);
     int carrier_offset = pio_add_program(PIO_MODE_PIO, &ir_out_carrier_program);
     if(tx_offset < 0 || carrier_offset < 0){
-        if(tx_offset >= 0) pio_remove_program(PIO_MODE_PIO, &ir_out_program, tx_offset);
-        if(carrier_offset >= 0) pio_remove_program(PIO_MODE_PIO, &ir_out_carrier_program, carrier_offset);
+        if(tx_offset >= 0) pio_program_unload(PIO_MODE_PIO, &ir_out_program, tx_offset);
+        if(carrier_offset >= 0) pio_program_unload(PIO_MODE_PIO, &ir_out_carrier_program, carrier_offset);
         return (tx_offset < 0) ? tx_offset : carrier_offset;
     }
 
@@ -84,12 +84,8 @@ void irio_pio_tx_deinit(uint pin_num){
     pio_sm_set_enabled(pio_config_tx_carrier.pio, pio_config_tx_carrier.sm, false);
     //the carrier can stop with the IR LED pin high, leave it low for the next mode on the pin
     pio_sm_exec(pio_config_tx_carrier.pio, pio_config_tx_carrier.sm, pio_encode_set(pio_pins, 0));
-    pio_remove_program(pio_config_tx.pio, pio_config_tx.program, pio_config_tx.offset);
-    pio_remove_program(pio_config_tx_carrier.pio, pio_config_tx_carrier.program, pio_config_tx_carrier.offset);
-    pio_sm_clear_fifos(pio_config_tx.pio, pio_config_tx.sm);
-    pio_sm_clear_fifos(pio_config_tx_carrier.pio, pio_config_tx_carrier.sm);
-    pio_sm_restart(pio_config_tx.pio, pio_config_tx.sm);
-    pio_sm_restart(pio_config_tx_carrier.pio, pio_config_tx_carrier.sm);
+    pio_config_release(&pio_config_tx);
+    pio_config_release(&pio_config_tx_carrier);
 }
 
 int _irio_pio_rx_init(uint pin_demod, uint pin_pio2pio, uint pin_learner, float desired_period_us){
@@ -107,9 +103,9 @@ int _irio_pio_rx_init(uint pin_demod, uint pin_pio2pio, uint pin_learner, float 
     int space_offset = pio_add_program(PIO_MODE_PIO, &ir_in_high_counter_program);
     int mod_freq_offset = pio_add_program(PIO_LOGIC_ANALYZER_PIO, &measure_mod_freq_program);
     if(mark_offset < 0 || space_offset < 0 || mod_freq_offset < 0){
-        if(mark_offset >= 0) pio_remove_program(PIO_MODE_PIO, &ir_in_low_counter_program, mark_offset);
-        if(space_offset >= 0) pio_remove_program(PIO_MODE_PIO, &ir_in_high_counter_program, space_offset);
-        if(mod_freq_offset >= 0) pio_remove_program(PIO_LOGIC_ANALYZER_PIO, &measure_mod_freq_program, mod_freq_offset);
+        if(mark_offset >= 0) pio_program_unload(PIO_MODE_PIO, &ir_in_low_counter_program, mark_offset);
+        if(space_offset >= 0) pio_program_unload(PIO_MODE_PIO, &ir_in_high_counter_program, space_offset);
+        if(mod_freq_offset >= 0) pio_program_unload(PIO_LOGIC_ANALYZER_PIO, &measure_mod_freq_program, mod_freq_offset);
         return (mark_offset < 0) ? mark_offset : (space_offset < 0) ? space_offset : mod_freq_offset;
     }
 
@@ -148,17 +144,10 @@ int irio_pio_rx_init(uint pin_num){
 void irio_pio_rx_deinit(uint pin_num){
     if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_RX_LOADED)) return;
     IRIO_PIO_FLAG_CLEAR(IRIO_PIO_RX_LOADED);
-    //stop the state machines before their programs are freed
-    pio_sm_set_enabled(pio_config_rx_mark.pio, pio_config_rx_mark.sm, false);
-    pio_sm_set_enabled(pio_config_rx_space.pio, pio_config_rx_space.sm, false);
-    pio_sm_set_enabled(pio_config_rx_mod_freq.pio, pio_config_rx_mod_freq.sm, false);
-    pio_remove_program(pio_config_rx_mark.pio, pio_config_rx_mark.program, pio_config_rx_mark.offset);
-    pio_remove_program(pio_config_rx_space.pio, pio_config_rx_space.program, pio_config_rx_space.offset);
-    pio_remove_program(pio_config_rx_mod_freq.pio, pio_config_rx_mod_freq.program, pio_config_rx_mod_freq.offset);
-    pio_sm_clear_fifos(pio_config_rx_mark.pio, pio_config_rx_mark.sm);
-    pio_sm_clear_fifos(pio_config_rx_space.pio, pio_config_rx_space.sm);
-    pio_sm_restart(pio_config_rx_mark.pio, pio_config_rx_mark.sm);
-    pio_sm_restart(pio_config_rx_space.pio, pio_config_rx_space.sm);
+    //each release stops the state machine before freeing its program
+    pio_config_release(&pio_config_rx_mark);
+    pio_config_release(&pio_config_rx_space);
+    pio_config_release(&pio_config_rx_mod_freq);
 }
 
 //wait up to timeout_us for the transmitter to send everything in its FIFO

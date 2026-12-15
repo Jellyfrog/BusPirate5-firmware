@@ -57,11 +57,9 @@ void ch32vswio_cleanup(void) {
         return;
     }
 
-    pio_sm_set_enabled(pio_config.pio, pio_config.sm, false);
-    pio_remove_program_and_unclaim_sm(
-        pio_config.program, pio_config.pio, pio_config.sm, (uint)pio_config.offset);
+    pio_config_release(&pio_config); // stops the SM, frees the program, clears .program
+    pio_sm_unclaim(pio_config.pio, pio_config.sm);
     pio_config.offset = -1;
-    pio_config.program = NULL;
     ch32vswio_restore_pins();
 }
 

@@ -393,7 +393,7 @@ void teardown_uart_glitch_hardware() {
     // kill the timer
     ticker_kill();
 
-    pio_remove_program(glitch_pio.pio, glitch_pio.program, glitch_pio.offset);
+    pio_config_release(&glitch_pio);
 }
 
 /******************************************************

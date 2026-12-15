@@ -155,11 +155,19 @@ void hw2w_sniff(struct command_result* res){
     system_bio_update_purpose_and_label(false, BIO2, BP_PIN_MODE, 0);
     system_bio_update_purpose_and_label(false, BIO3, BP_PIN_MODE, 0);
 
-    //remove sniff PIO programs
-    pio_remove_program(pio_main.pio, pio_main.program, pio_main.offset);
-    pio_remove_program(pio_data.pio, pio_data.program, pio_data.offset);
-    pio_remove_program(pio_start.pio, pio_start.program, pio_start.offset);
-    pio_remove_program(pio_stop.pio, pio_stop.program, pio_stop.offset);
+    // Stop all four state machines and free their programs. The mode setup below
+    // reuses that instruction memory and re-inits only SM0; SM1-3 left running would
+    // execute whatever landed at their PC and keep driving BIO2/BIO3.
+    pio_config_release(&pio_main);
+    pio_config_release(&pio_data);
+    pio_config_release(&pio_start);
+    pio_config_release(&pio_stop);
+
+    // hand the event pins back to plain GPIO inputs, buffers to input
+    bio_set_function(BIO2, GPIO_FUNC_SIO);
+    bio_set_function(BIO3, GPIO_FUNC_SIO);
+    bio_input(BIO2);
+    bio_input(BIO3);
 
     //on exit, restore the I2C PIO
     hw2wire_setup_exc();
